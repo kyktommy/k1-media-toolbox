@@ -3,7 +3,7 @@ import chalk from "chalk";
 import sharp from "sharp";
 import path from "path";
 import fs from "fs";
-import { isImage, isVideo, isAudio, formatBytes, getFileSize } from "../utils/file.js";
+import { isImage, isVideo, isAudio, IMAGE_EXTS, VIDEO_EXTS, AUDIO_EXTS, formatBytes, getFileSize } from "../utils/file.js";
 import { probeFile, formatDuration } from "../utils/ffmpeg.js";
 import { log } from "../utils/logger.js";
 import { promptFilePath } from "../utils/prompt.js";
@@ -156,6 +156,7 @@ export async function infoCommand() {
 
   const filePath = await promptFilePath({
     message: "File path",
+    extensions: new Set([...IMAGE_EXTS, ...VIDEO_EXTS, ...AUDIO_EXTS]),
     validate: (fp) => {
       if (!fs.existsSync(fp)) return "File not found";
       if (!isImage(fp) && !isVideo(fp) && !isAudio(fp))

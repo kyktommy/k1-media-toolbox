@@ -42,6 +42,7 @@ async function compressImages() {
   if (target === "file") {
     const fp = await promptFilePath({
       message: "Image file path",
+      extensions: IMAGE_EXTS,
       validate: (v) => {
         if (!fs.existsSync(v)) return "File not found";
         if (!isImage(v)) return "Not an image file";
@@ -182,6 +183,7 @@ async function compressVideo() {
   if (target === "file") {
     const fp = await promptFilePath({
       message: "Video file path",
+      extensions: VIDEO_EXTS,
       validate: (v) => {
         if (!fs.existsSync(v)) return "File not found";
         if (!isVideo(v)) return "Not a video file";
@@ -295,6 +297,7 @@ async function compressAudio() {
   if (target === "file") {
     const fp = await promptFilePath({
       message: "Audio file path",
+      extensions: AUDIO_EXTS,
       validate: (v) => {
         if (!fs.existsSync(v)) return "File not found";
         if (!isAudio(v)) return "Not an audio file";

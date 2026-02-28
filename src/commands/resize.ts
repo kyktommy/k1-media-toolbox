@@ -4,7 +4,7 @@ import sharp from "sharp";
 import ffmpeg from "fluent-ffmpeg";
 import path from "path";
 import fs from "fs";
-import { isImage, isVideo, resolveOutputPath, formatBytes, getFileSize } from "../utils/file.js";
+import { isImage, isVideo, IMAGE_EXTS, VIDEO_EXTS, resolveOutputPath, formatBytes, getFileSize } from "../utils/file.js";
 import { runFfmpeg, probeFile } from "../utils/ffmpeg.js";
 import { log } from "../utils/logger.js";
 import { promptFilePath } from "../utils/prompt.js";
@@ -15,6 +15,7 @@ export async function resizeCommand() {
 
   const filePath = await promptFilePath({
     message: "File path",
+    extensions: new Set([...IMAGE_EXTS, ...VIDEO_EXTS]),
     validate: (v) => {
       if (!fs.existsSync(v)) return "File not found";
       if (!isImage(v) && !isVideo(v))

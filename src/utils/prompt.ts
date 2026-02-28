@@ -12,7 +12,7 @@ export function expandPath(filePath: string): string {
 
 function listPathOptions(
   userInput: string,
-  opts?: { directoryOnly?: boolean }
+  opts?: { directoryOnly?: boolean; extensions?: Set<string> }
 ): { value: string; label: string }[] {
   const input = userInput.trim();
   if (!input) return [];
@@ -32,33 +32,67 @@ function listPathOptions(
     const baseName = nodePath.basename(expanded);
     const showHidden = baseName.startsWith(".");
 
-    return fs
+    const filtered = fs
       .readdirSync(dir, { withFileTypes: true })
       .filter((entry) => {
         const fullPath = nodePath.join(dir, entry.name);
         if (!fullPath.startsWith(expanded)) return false;
         if (!showHidden && entry.name.startsWith(".")) return false;
         if (opts?.directoryOnly && !entry.isDirectory()) return false;
+        if (opts?.extensions && !entry.isDirectory()) {
+          if (!opts.extensions.has(nodePath.extname(entry.name).toLowerCase())) return false;
+        }
         return true;
-      })
+      });
+
+    return filtered
       .map((entry) => {
         const fullPath = nodePath.join(dir, entry.name);
+        let mtime = 0;
+        try {
+          mtime = fs.statSync(fullPath).mtimeMs;
+        } catch {}
         const suffix = entry.isDirectory() ? "/" : "";
         let label = fullPath + suffix;
         if (input.startsWith("~")) {
           label = "~/" + nodePath.relative(os.homedir(), fullPath) + suffix;
         }
-        return { value: fullPath, label };
-      });
+        return { value: fullPath, label, mtime };
+      })
+      .sort((a, b) => b.mtime - a.mtime)
+      .map(({ value, label }) => ({ value, label }));
   } catch {
     return [];
   }
 }
 
+// biome-ignore lint/suspicious/noExplicitAny: accessing @clack/core internals for tab-complete
+type AnyPrompt = any;
+
+function setupTabComplete(prompt: AnyPrompt): void {
+  prompt.on("key", (_: string | undefined, s: { name?: string }) => {
+    if (s?.name === "tab" && prompt.focusedValue !== undefined) {
+      const focused = prompt.filteredOptions?.find(
+        (o: { value: string }) => o.value === prompt.focusedValue
+      );
+      if (focused) {
+        const label: string = focused.label ?? String(focused.value);
+        // Clear current rl line, write the completion, and move cursor to end
+        prompt.rl?.write(null, { ctrl: true, name: "u" });
+        prompt.rl?.write(label);
+        prompt._cursor = prompt.rl?.cursor ?? label.length;
+        prompt._setUserInput(label);
+      }
+    }
+  });
+}
+
 export async function promptFilePath(opts: {
   message: string;
+  extensions?: Set<string>;
   validate?: (expandedPath: string) => string | undefined;
 }): Promise<string | symbol> {
+  let initialized = false;
   return p.autocomplete({
     message: opts.message,
     maxItems: 8,
@@ -68,7 +102,11 @@ export async function promptFilePath(opts: {
       if (opts.validate) return opts.validate(value);
     },
     options() {
-      return listPathOptions(this.userInput);
+      if (!initialized) {
+        initialized = true;
+        setupTabComplete(this);
+      }
+      return listPathOptions(this.userInput, { extensions: opts.extensions });
     },
   });
 }
@@ -78,6 +116,7 @@ export async function promptDirPath(opts: {
   placeholder?: string;
   validate?: (expandedPath: string) => string | undefined;
 }): Promise<string | symbol> {
+  let initialized = false;
   return p.autocomplete({
     message: opts.message,
     placeholder: opts.placeholder,
@@ -88,6 +127,10 @@ export async function promptDirPath(opts: {
       if (opts.validate) return opts.validate(value);
     },
     options() {
+      if (!initialized) {
+        initialized = true;
+        setupTabComplete(this);
+      }
       return listPathOptions(this.userInput, { directoryOnly: true });
     },
   });

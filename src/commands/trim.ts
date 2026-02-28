@@ -3,7 +3,7 @@ import chalk from "chalk";
 import ffmpeg from "fluent-ffmpeg";
 import path from "path";
 import fs from "fs";
-import { isAudio, resolveOutputPath, formatBytes, getFileSize } from "../utils/file.js";
+import { isAudio, AUDIO_EXTS, resolveOutputPath, formatBytes, getFileSize } from "../utils/file.js";
 import { getDuration, runFfmpeg, parseTimestamp, formatDuration } from "../utils/ffmpeg.js";
 import { log } from "../utils/logger.js";
 import { promptFilePath } from "../utils/prompt.js";
@@ -14,6 +14,7 @@ export async function trimCommand() {
 
   const filePath = await promptFilePath({
     message: "Audio file path",
+    extensions: AUDIO_EXTS,
     validate: (v) => {
       if (!fs.existsSync(v)) return "File not found";
       if (!isAudio(v)) return "Unsupported. Use an audio file (mp3, wav, aac, m4a, flac…)";
