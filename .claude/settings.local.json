@@ -1,0 +1,13 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(ffmpeg:*)",
+      "Bash(~/.bun/bin/bun:*)",
+      "Bash(/opt/homebrew/bin/bun:*)",
+      "Bash(export PATH=\"$HOME/.bun/bin:$PATH\")",
+      "Bash(bun:*)",
+      "Bash(gtimeout:*)",
+      "WebFetch(domain:www.npmjs.com)"
+    ]
+  }
+}
