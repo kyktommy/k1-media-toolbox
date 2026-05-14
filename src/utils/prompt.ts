@@ -32,11 +32,12 @@ function listPathOptions(
     const baseName = nodePath.basename(expanded);
     const showHidden = baseName.startsWith(".");
 
+    const expandedLower = expanded.toLowerCase();
     const filtered = fs
       .readdirSync(dir, { withFileTypes: true })
       .filter((entry) => {
         const fullPath = nodePath.join(dir, entry.name);
-        if (!fullPath.startsWith(expanded)) return false;
+        if (!fullPath.toLowerCase().startsWith(expandedLower)) return false;
         if (!showHidden && entry.name.startsWith(".")) return false;
         if (opts?.directoryOnly && !entry.isDirectory()) return false;
         if (opts?.extensions && !entry.isDirectory()) {

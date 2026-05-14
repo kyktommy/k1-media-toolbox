@@ -3,12 +3,13 @@ import chalk from "chalk";
 import { resizeCommand } from "./commands/resize.js";
 import { trimCommand } from "./commands/trim.js";
 import { compressCommand } from "./commands/compress.js";
+import { flipCommand } from "./commands/flip.js";
 import { infoCommand } from "./commands/info.js";
 import { checkFfmpeg } from "./utils/ffmpeg.js";
 
 const BANNER = `
 ${chalk.bold.white("  k1")}${chalk.cyan("-media-toolbox")}
-  ${chalk.dim("resize · trim · compress · info  |  image · video · audio")}
+  ${chalk.dim("resize · trim · compress · flip · info  |  image · video · audio")}
 `;
 
 async function mainMenu() {
@@ -46,6 +47,11 @@ async function mainMenu() {
           hint: "audio — cut mp3 / wav / m4a duration",
         },
         {
+          value: "flip",
+          label: `${chalk.yellow("Flip")}`,
+          hint: "image — mirror horizontal · vertical · both",
+        },
+        {
           value: "info",
           label: `${chalk.white("Info")}`,
           hint: "view media metadata — resolution · codec · bitrate · duration",
@@ -70,6 +76,9 @@ async function mainMenu() {
         break;
       case "trim":
         await trimCommand();
+        break;
+      case "flip":
+        await flipCommand();
         break;
       case "info":
         await infoCommand();
