@@ -2,6 +2,7 @@ import * as p from "@clack/prompts";
 import chalk from "chalk";
 import { resizeCommand } from "./commands/resize.js";
 import { trimCommand } from "./commands/trim.js";
+import { speedCommand } from "./commands/speed.js";
 import { compressCommand } from "./commands/compress.js";
 import { flipCommand } from "./commands/flip.js";
 import { interactiveCommand } from "./commands/interactive.js";
@@ -10,7 +11,7 @@ import { checkFfmpeg } from "./utils/ffmpeg.js";
 
 const BANNER = `
 ${chalk.bold.white("  k1")}${chalk.cyan("-media-toolbox")}
-  ${chalk.dim("resize · trim · compress · flip · info  |  image · video · audio")}
+  ${chalk.dim("resize · trim · speed · compress · flip · info  |  image · video · audio")}
 `;
 
 async function mainMenu() {
@@ -53,6 +54,11 @@ async function mainMenu() {
           hint: "audio — cut mp3 / wav / m4a duration",
         },
         {
+          value: "speed",
+          label: `${chalk.blue("Speed")}`,
+          hint: "audio — change tempo (1.25× · 1.5× · custom), keep pitch",
+        },
+        {
           value: "flip",
           label: `${chalk.yellow("Flip")}`,
           hint: "image — mirror horizontal · vertical · both",
@@ -85,6 +91,9 @@ async function mainMenu() {
         break;
       case "trim":
         await trimCommand();
+        break;
+      case "speed":
+        await speedCommand();
         break;
       case "flip":
         await flipCommand();
