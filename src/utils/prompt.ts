@@ -67,6 +67,13 @@ function listPathOptions(
   }
 }
 
+export function listPathMatches(
+  userInput: string,
+  opts?: { extensions?: Set<string>; directoryOnly?: boolean }
+): string[] {
+  return listPathOptions(userInput, opts).map((o) => o.label);
+}
+
 // biome-ignore lint/suspicious/noExplicitAny: accessing @clack/core internals for tab-complete
 type AnyPrompt = any;
 

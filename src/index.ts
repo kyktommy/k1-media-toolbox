@@ -4,6 +4,7 @@ import { resizeCommand } from "./commands/resize.js";
 import { trimCommand } from "./commands/trim.js";
 import { compressCommand } from "./commands/compress.js";
 import { flipCommand } from "./commands/flip.js";
+import { interactiveCommand } from "./commands/interactive.js";
 import { infoCommand } from "./commands/info.js";
 import { checkFfmpeg } from "./utils/ffmpeg.js";
 
@@ -31,6 +32,11 @@ async function mainMenu() {
     const action = await p.select({
       message: chalk.bold("What do you want to do?"),
       options: [
+        {
+          value: "interactive",
+          label: `${chalk.bold.cyan("Interactive")}`,
+          hint: "image — all-in-one form: format · resize · flip · quality",
+        },
         {
           value: "resize",
           label: `${chalk.cyan("Resize")}`,
@@ -68,6 +74,9 @@ async function mainMenu() {
     console.log();
 
     switch (action) {
+      case "interactive":
+        await interactiveCommand();
+        break;
       case "resize":
         await resizeCommand();
         break;
