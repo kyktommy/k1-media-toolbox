@@ -5,13 +5,14 @@ import { trimCommand } from "./commands/trim.js";
 import { speedCommand } from "./commands/speed.js";
 import { compressCommand } from "./commands/compress.js";
 import { flipCommand } from "./commands/flip.js";
+import { svg2pngCommand } from "./commands/svg2png.js";
 import { interactiveCommand } from "./commands/interactive.js";
 import { infoCommand } from "./commands/info.js";
 import { checkFfmpeg } from "./utils/ffmpeg.js";
 
 const BANNER = `
 ${chalk.bold.white("  k1")}${chalk.cyan("-media-toolbox")}
-  ${chalk.dim("resize · trim · speed · compress · flip · info  |  image · video · audio")}
+  ${chalk.dim("resize · trim · speed · compress · flip · svg→png · info  |  image · video · audio")}
 `;
 
 async function mainMenu() {
@@ -64,6 +65,11 @@ async function mainMenu() {
           hint: "image — mirror horizontal · vertical · both",
         },
         {
+          value: "svg2png",
+          label: `${chalk.magenta("SVG → PNG")}`,
+          hint: "image — rasterize svg to png at any size",
+        },
+        {
           value: "info",
           label: `${chalk.white("Info")}`,
           hint: "view media metadata — resolution · codec · bitrate · duration",
@@ -73,7 +79,7 @@ async function mainMenu() {
     });
 
     if (p.isCancel(action) || action === "quit") {
-      p.outro(chalk.dim("Goodbye!"));
+      p.outro(chalk.dim("Goodbye! Have a nice day!"));
       process.exit(0);
     }
 
@@ -97,6 +103,9 @@ async function mainMenu() {
         break;
       case "flip":
         await flipCommand();
+        break;
+      case "svg2png":
+        await svg2pngCommand();
         break;
       case "info":
         await infoCommand();

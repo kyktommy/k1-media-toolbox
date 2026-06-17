@@ -1,5 +1,7 @@
 import path from "path";
 import fs from "fs";
+import os from "os";
+import AdmZip from "adm-zip";
 
 export const IMAGE_EXTS = new Set([".jpg", ".jpeg", ".png", ".webp", ".gif", ".avif", ".tiff", ".bmp"]);
 export const VIDEO_EXTS = new Set([".mp4", ".mov", ".mkv", ".avi", ".webm", ".m4v", ".flv"]);
@@ -60,4 +62,16 @@ export function getFileSize(filePath: string): number {
 
 export function ensureDir(dirPath: string): void {
   fs.mkdirSync(dirPath, { recursive: true });
+}
+
+/** Create a fresh temp staging directory for batch output. */
+export function makeStagingDir(): string {
+  return fs.mkdtempSync(path.join(os.tmpdir(), "k1mt-"));
+}
+
+/** Zip the contents of srcDir (flat, original filenames) into outZipPath. */
+export function zipFolder(srcDir: string, outZipPath: string): void {
+  const zip = new AdmZip();
+  zip.addLocalFolder(srcDir);
+  zip.writeZip(outZipPath);
 }

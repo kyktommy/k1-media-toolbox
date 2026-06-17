@@ -19,6 +19,14 @@ function listPathOptions(
 
   const expanded = expandPath(input);
 
+  const makeLabel = (fullPath: string, isDir: boolean) => {
+    const suffix = isDir ? "/" : "";
+    if (input.startsWith("~")) {
+      return "~/" + nodePath.relative(os.homedir(), fullPath) + suffix;
+    }
+    return fullPath + suffix;
+  };
+
   try {
     let dir: string;
     if (fs.existsSync(expanded) && fs.lstatSync(expanded).isDirectory()) {
@@ -33,7 +41,7 @@ function listPathOptions(
     const showHidden = baseName.startsWith(".");
 
     const expandedLower = expanded.toLowerCase();
-    const filtered = fs
+    const children = fs
       .readdirSync(dir, { withFileTypes: true })
       .filter((entry) => {
         const fullPath = nodePath.join(dir, entry.name);
@@ -44,24 +52,26 @@ function listPathOptions(
           if (!opts.extensions.has(nodePath.extname(entry.name).toLowerCase())) return false;
         }
         return true;
-      });
-
-    return filtered
+      })
       .map((entry) => {
         const fullPath = nodePath.join(dir, entry.name);
         let mtime = 0;
         try {
           mtime = fs.statSync(fullPath).mtimeMs;
         } catch {}
-        const suffix = entry.isDirectory() ? "/" : "";
-        let label = fullPath + suffix;
-        if (input.startsWith("~")) {
-          label = "~/" + nodePath.relative(os.homedir(), fullPath) + suffix;
-        }
-        return { value: fullPath, label, mtime };
+        return { value: fullPath, label: makeLabel(fullPath, entry.isDirectory()), mtime };
       })
       .sort((a, b) => b.mtime - a.mtime)
       .map(({ value, label }) => ({ value, label }));
+
+    // In directory mode, the typed folder itself must be selectable — otherwise a
+    // folder containing only files (no sub-folders) shows "No matches found".
+    if (opts?.directoryOnly && fs.existsSync(expanded) && fs.lstatSync(expanded).isDirectory()) {
+      const self = expanded.replace(/\/+$/, "") || "/"; // strip trailing slash
+      children.unshift({ value: self, label: makeLabel(self, true) });
+    }
+
+    return children;
   } catch {
     return [];
   }

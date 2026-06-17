@@ -17,10 +17,57 @@ import {
   formatBytes,
   getFileSize,
   ensureDir,
+  makeStagingDir,
+  zipFolder,
 } from "../utils/file.js";
 import { runFfmpeg } from "../utils/ffmpeg.js";
 import { log } from "../utils/logger.js";
 import { expandPath, promptFilePath, promptDirPath } from "../utils/prompt.js";
+
+// ─── Batch output helpers ──────────────────────────────────────────────────────
+
+type BatchOutput =
+  | { cancelled: true }
+  | { cancelled: false; outDir: string; zipPath: string; stagingDir: string };
+
+/**
+ * Folder (batch) mode → write to a temp staging dir, zipped on finalize (default
+ * `<folder>_compressed.zip`). Single-file mode → optional output directory.
+ */
+async function promptOutput(folderDir: string | null): Promise<BatchOutput> {
+  if (folderDir) {
+    const zipInput = await p.text({
+      message: "Output zip path",
+      placeholder: `${folderDir}_compressed.zip`,
+      initialValue: "",
+    });
+    if (p.isCancel(zipInput)) { p.cancel("Cancelled"); return { cancelled: true }; }
+    const z = expandPath((zipInput as string).trim());
+    return {
+      cancelled: false,
+      stagingDir: makeStagingDir(),
+      zipPath: z || `${folderDir}_compressed.zip`,
+      outDir: "", // unused in folder mode; loops use stagingDir
+    };
+  }
+
+  const outDirInput = await p.text({
+    message: "Output directory",
+    placeholder: "Leave blank = same as input",
+    initialValue: "",
+  });
+  if (p.isCancel(outDirInput)) { p.cancel("Cancelled"); return { cancelled: true }; }
+  const outDir = expandPath((outDirInput as string).trim());
+  if (outDir) ensureDir(outDir);
+  return { cancelled: false, outDir, zipPath: "", stagingDir: "" };
+}
+
+/** Zip the staging dir into zipPath, remove the staging dir, report the result. */
+function finalizeZip(stagingDir: string, zipPath: string): void {
+  zipFolder(stagingDir, zipPath);
+  fs.rmSync(stagingDir, { recursive: true, force: true });
+  log.dim(`Zipped → ${zipPath} (${formatBytes(getFileSize(zipPath))})`);
+}
 
 // ─── Image compress ──────────────────────────────────────────────────────────
 
@@ -38,6 +85,7 @@ async function compressImages() {
   if (p.isCancel(target)) { p.cancel("Cancelled"); return; }
 
   let inputPaths: string[] = [];
+  let folderDir: string | null = null;
 
   if (target === "file") {
     const fp = await promptFilePath({
@@ -59,6 +107,7 @@ async function compressImages() {
       },
     });
     if (p.isCancel(dirPath)) { p.cancel("Cancelled"); return; }
+    folderDir = dirPath as string;
     inputPaths = scanDir(dirPath as string, IMAGE_EXTS);
     if (inputPaths.length === 0) {
       log.warn("No image files found in that directory.");
@@ -93,15 +142,9 @@ async function compressImages() {
     quality = parseInt(q as string);
   }
 
-  const outDirInput = await p.text({
-    message: "Output directory",
-    placeholder: "Leave blank = same as input",
-    initialValue: "",
-  });
-  if (p.isCancel(outDirInput)) { p.cancel("Cancelled"); return; }
-
-  const outDir = expandPath((outDirInput as string).trim());
-  if (outDir) ensureDir(outDir);
+  const out = await promptOutput(folderDir);
+  if (out.cancelled) return;
+  const writeDir = out.stagingDir || out.outDir;
 
   console.log();
 
@@ -131,8 +174,8 @@ async function compressImages() {
       try {
         const ext = fmt === "jpg" ? ".jpg" : `.${fmt}`;
         const base = path.basename(fp, path.extname(fp));
-        const outPath = outDir
-          ? path.join(outDir, `${base}${ext}`)
+        const outPath = writeDir
+          ? path.join(writeDir, `${base}${ext}`)
           : resolveOutputPath(fp, "_compressed", ext);
 
         bar.update(20, { filename: chalk.dim(path.basename(fp)) });
@@ -160,6 +203,7 @@ async function compressImages() {
   console.log();
   log.success(`${successCount}/${inputPaths.length} files compressed`);
   if (totalSaved > 0) log.dim(`Total saved: ${formatBytes(totalSaved)}`);
+  if (out.stagingDir) finalizeZip(out.stagingDir, out.zipPath);
   p.outro(chalk.dim("Done"));
 }
 
@@ -179,6 +223,7 @@ async function compressVideo() {
   if (p.isCancel(target)) { p.cancel("Cancelled"); return; }
 
   let inputPaths: string[] = [];
+  let folderDir: string | null = null;
 
   if (target === "file") {
     const fp = await promptFilePath({
@@ -200,6 +245,7 @@ async function compressVideo() {
       },
     });
     if (p.isCancel(dirPath)) { p.cancel("Cancelled"); return; }
+    folderDir = dirPath as string;
     inputPaths = scanDir(dirPath as string, VIDEO_EXTS);
     if (inputPaths.length === 0) {
       log.warn("No video files found in that directory.");
@@ -230,14 +276,8 @@ async function compressVideo() {
   if (p.isCancel(crfInput)) { p.cancel("Cancelled"); return; }
   const crf = parseInt(crfInput as string);
 
-  const outDirInput = await p.text({
-    message: "Output directory",
-    placeholder: "Leave blank = same as input",
-    initialValue: "",
-  });
-  if (p.isCancel(outDirInput)) { p.cancel("Cancelled"); return; }
-  const outDir = expandPath((outDirInput as string).trim());
-  if (outDir) ensureDir(outDir);
+  const out = await promptOutput(folderDir);
+  if (out.cancelled) return;
 
   console.log();
 
@@ -250,9 +290,11 @@ async function compressVideo() {
     try {
       const ext = path.extname(fp);
       const base = path.basename(fp, ext);
-      const outPath = outDir
-        ? path.join(outDir, `${base}_compressed${ext}`)
-        : resolveOutputPath(fp, "_compressed");
+      const outPath = out.stagingDir
+        ? path.join(out.stagingDir, `${base}${ext}`)
+        : out.outDir
+          ? path.join(out.outDir, `${base}_compressed${ext}`)
+          : resolveOutputPath(fp, "_compressed");
 
       await runFfmpeg(
         ffmpeg(fp)
@@ -274,6 +316,7 @@ async function compressVideo() {
 
   console.log();
   log.success(`${successCount}/${inputPaths.length} videos compressed`);
+  if (out.stagingDir) finalizeZip(out.stagingDir, out.zipPath);
   p.outro(chalk.dim("Done"));
 }
 
@@ -293,6 +336,7 @@ async function compressAudio() {
   if (p.isCancel(target)) { p.cancel("Cancelled"); return; }
 
   let inputPaths: string[] = [];
+  let folderDir: string | null = null;
 
   if (target === "file") {
     const fp = await promptFilePath({
@@ -314,6 +358,7 @@ async function compressAudio() {
       },
     });
     if (p.isCancel(dirPath)) { p.cancel("Cancelled"); return; }
+    folderDir = dirPath as string;
     inputPaths = scanDir(dirPath as string, AUDIO_EXTS);
     if (inputPaths.length === 0) {
       log.warn("No audio files found in that directory.");
@@ -333,14 +378,8 @@ async function compressAudio() {
   });
   if (p.isCancel(bitrateOpt)) { p.cancel("Cancelled"); return; }
 
-  const outDirInput = await p.text({
-    message: "Output directory",
-    placeholder: "Leave blank = same as input",
-    initialValue: "",
-  });
-  if (p.isCancel(outDirInput)) { p.cancel("Cancelled"); return; }
-  const outDir = expandPath((outDirInput as string).trim());
-  if (outDir) ensureDir(outDir);
+  const out = await promptOutput(folderDir);
+  if (out.cancelled) return;
 
   console.log();
 
@@ -353,9 +392,11 @@ async function compressAudio() {
     try {
       const ext = path.extname(fp);
       const base = path.basename(fp, ext);
-      const outPath = outDir
-        ? path.join(outDir, `${base}_compressed${ext}`)
-        : resolveOutputPath(fp, "_compressed");
+      const outPath = out.stagingDir
+        ? path.join(out.stagingDir, `${base}${ext}`)
+        : out.outDir
+          ? path.join(out.outDir, `${base}_compressed${ext}`)
+          : resolveOutputPath(fp, "_compressed");
 
       await runFfmpeg(
         ffmpeg(fp)
@@ -374,6 +415,7 @@ async function compressAudio() {
 
   console.log();
   log.success(`${successCount}/${inputPaths.length} audio files compressed`);
+  if (out.stagingDir) finalizeZip(out.stagingDir, out.zipPath);
   p.outro(chalk.dim("Done"));
 }
 
