@@ -30,6 +30,22 @@ bun dev          # run with --watch (auto-reload on changes)
 
 Launching drops you into a menu; pick an action with the arrow keys, answer the prompts, and the file is processed in place. File-path prompts support `~` expansion and `⇥` tab-autocomplete.
 
+### Non-interactive (CLI)
+
+```bash
+bun index.ts compress [--format webp|jpg|png] [--quality 85] <files|folders...>
+```
+
+Compresses images headlessly and prints a one-line summary. Output lands next to each input and never overwrites the original: a different format saves as `<name>.<fmt>`, the same format (or an existing target) saves as `<name>_<YYYYMMDDHHmm>.<ext>`.
+
+### Finder Quick Action (macOS)
+
+```bash
+./scripts/install-quick-action.sh
+```
+
+Installs and enables **Compress Image with k1** in `~/Library/Services` (if it still does not show up, enable it under Quick Actions → Customize…). Select one or more images and/or folders in Finder → right-click → **Quick Actions → Compress Image with k1**, pick webp / jpg / png in the dialog (quality 85), and a notification reports the result. The installed workflow calls `scripts/quick-action/compress-image.sh` in this repo, so edits to that script take effect without reinstalling; re-run the installer if you move the project. Remove it with `./scripts/uninstall-quick-action.sh`.
+
 ## Features
 
 | Command | Media | What it does |

@@ -1,6 +1,5 @@
 import * as p from "@clack/prompts";
 import chalk from "chalk";
-import sharp from "sharp";
 import ffmpeg from "fluent-ffmpeg";
 import path from "path";
 import fs from "fs";
@@ -23,6 +22,7 @@ import {
 import { runFfmpeg } from "../utils/ffmpeg.js";
 import { log } from "../utils/logger.js";
 import { expandPath, promptFilePath, promptDirPath } from "../utils/prompt.js";
+import { encodeImage } from "../utils/image.js";
 
 // ─── Batch output helpers ──────────────────────────────────────────────────────
 
@@ -180,13 +180,8 @@ async function compressImages() {
 
         bar.update(20, { filename: chalk.dim(path.basename(fp)) });
 
-        let sharpInst = sharp(fp);
-        if (fmt === "webp") sharpInst = sharpInst.webp({ quality });
-        else if (fmt === "jpg") sharpInst = sharpInst.jpeg({ quality });
-        else sharpInst = sharpInst.png({ compressionLevel: 9 });
-
         bar.update(60, { filename: chalk.dim(path.basename(fp)) });
-        await sharpInst.toFile(outPath);
+        await encodeImage({ input: fp, output: outPath, format: fmt, quality });
         bar.update(100, { filename: chalk.green(path.basename(fp)) });
 
         const before = getFileSize(fp);
